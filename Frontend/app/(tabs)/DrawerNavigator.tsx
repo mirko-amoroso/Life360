@@ -1,7 +1,5 @@
 import * as React from 'react';
-import { View, Image } from 'react-native';
-import { useColorScheme } from 'react-native';
-import {
+import { View } from 'react-native';import {
   DrawerContentScrollView,
   DrawerItemList,
   createDrawerNavigator,
@@ -77,7 +75,7 @@ export default function DrawerNavigator() {
   );
 }
 
-function CustomDrawerContent(props: any) {
+export function CustomDrawerContent(props: any) {
   const theme = useTheme();
   const { dark, setDark } = React.useContext(ThemeContext);
 
