@@ -2,9 +2,6 @@ import * as Network from 'expo-network';
 import { createNoteRemote, getChangesRemote, updateNoteRemote } from './api';
 import { listDirtyNotes, markSynced, replaceIdLocal, upsertLocal } from './notesStore';
 
-const LAST_SYNC_KEY = 'notes:lastSyncTime';
-
-// Persist last sync timestamp in memory for simplicity; could use AsyncStorage if needed
 let lastSyncTime: string | undefined;
 
 export function setLastSyncTime(value: string) { lastSyncTime = value; }
@@ -24,22 +21,22 @@ export async function syncOnce() {
   if (!(await canSync())) return { ok: false, reason: 'offline' as const };
 
   // Push local dirty
+  console.log('Starting sync...');
   const dirty = await listDirtyNotes();
+  let pushErrors = 0;
   for (const n of dirty) {
     if (n.isDeleted) {
-      // For brevity: skip delete implementation for now (backend supports soft delete via separate route)
       continue;
     }
     if (n.isLocalOnly) {
-      // Create on server
       try {
         const created = await createNoteRemote({ title: n.title, body: n.body });
-        // Replace local id with server id and store rowVersion
         await replaceIdLocal(n.id, created.id);
         await upsertLocal({ id: created.id, rowVersion: created.rowVersion, updatedAt: created.updatedAt, isDirty: 0, isLocalOnly: 0 });
       } catch (e) {
         // keep dirty, continue
-        // console.warn('Create sync failed', e);
+        console.warn('Sync create failed', { id: n.id, error: String(e) });
+        pushErrors++;
       }
     } else {
       if (!n.rowVersion) {
@@ -47,7 +44,10 @@ export async function syncOnce() {
         try {
           const created = await createNoteRemote({ title: n.title, body: n.body });
           await upsertLocal({ id: n.id, rowVersion: created.rowVersion, updatedAt: created.updatedAt, isDirty: 0 });
-        } catch {}
+        } catch (e) {
+          console.warn('Sync promote-to-create failed', { id: n.id, error: String(e) });
+          pushErrors++;
+        }
         continue;
       }
       try {
@@ -56,6 +56,8 @@ export async function syncOnce() {
       } catch (e) {
         // On 409 conflict, the api() throws with text; a more robust strategy could merge
         // For now: leave as dirty for manual retry/resolve
+        console.warn('Sync update failed', { id: n.id, error: String(e) });
+        pushErrors++;
       }
     }
   }
@@ -80,7 +82,14 @@ export async function syncOnce() {
     // tombstones could be applied as local soft deletes or hard removes; we soft delete here
     // Skipping tombstones handling for brevity in first pass.
     setLastSyncTime(feed.nextSince);
-  } catch {}
+  } catch (e) {
+    console.warn('Sync pull failed', { error: String(e) });
+    return { ok: false as const, reason: 'pull_failed' as const, pushErrors };
+  }
+
+  if (pushErrors > 0) {
+    return { ok: false as const, reason: 'push_partial_failed' as const, pushErrors };
+  }
 
   return { ok: true as const };
 }

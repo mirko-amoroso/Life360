@@ -2,6 +2,13 @@ using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.WebHost.ConfigureKestrel(o =>
+{
+    o.ListenAnyIP(5104);              // HTTP su tutte le interfacce
+    // o.Listen(IPAddress.Any, 5104); // equivalente
+    // o.ListenAnyIP(5105, lo => lo.UseHttps()); // opzionale HTTPS
+});
+
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
@@ -21,7 +28,7 @@ builder.Services.AddCors(opts =>
 
 var cs = builder.Configuration.GetConnectionString("DefaultConnection");
 builder.Services.AddDbContext<AppDb>(options =>
-    options.UseSqlServer(cs));
+     options.UseNpgsql(cs));
 
 var app = builder.Build();
 

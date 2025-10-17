@@ -88,7 +88,6 @@ public class NoteController(AppDb db, IHubContext<LiveHub> hub) : ControllerBase
         return Ok(new NoteChangeFeed(items, tombstones, nextSince));
     }
 
-    // Crea nuova nota (l'owner è l'utente corrente)
     [HttpPost]
     public async Task<ActionResult<NoteDto>> Create(NoteCreateDto dto)
     {
