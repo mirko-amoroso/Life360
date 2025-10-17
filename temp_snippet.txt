@@ -1,0 +1,6 @@
+} from '@/services/sync';
+
+export default function NoteRow({ item, onDeleted }: { item: Note; onDeleted: () => void }) {
+  const router = useRouter();
+  const theme = useTheme();
+  const ref = React.u
